@@ -1,0 +1,11 @@
+# Entorno virtual y archivos compilados de Python
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Archivos temporales de VS Code o del sistema
+.vscode/
+.DS_Store
+Thumbs.db

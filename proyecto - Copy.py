@@ -143,6 +143,12 @@ def alteraciones():
                     archivo_usuarios_w(datos)
                     print("Usuario \""+ ingreso[0]+"\" actualizado")
                     encontrado = True
+                if(seleccion==1):
+                    delete = datos['usuarios'].pop(x)
+                    archivo_usuarios_w(datos)               
+                    print("Usuario borrado:", delete[0])
+                    encontrado = True
+                    break  # <-- Agrega esta línea
                 else:
                     return
     #BORRAR       
