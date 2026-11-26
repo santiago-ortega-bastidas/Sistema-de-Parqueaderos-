@@ -2,6 +2,7 @@
 
 #Importamos librerias para acceso a datos en archivos 
 import json
+import re
 
 import string #Para asignar numeros a variables
 
@@ -77,35 +78,22 @@ def bienvenida():
         
 ##############################################################################
 ##############################################################################    
-
-#Funcion Registro: llama a la funcion de lectura de base de datos, luego
-#Llama a la funcion de solicitud de datos donde compara si usuario ya existe
-#Finalmente llama la funcion de escribir base de datos
 def registro():
-    #print("\033[2J\033[1;1f") #Comando borrar pantalla
     print("\n\n###################################")
     print(Back.YELLOW,"Bienvenido al sistema de Registro",Back.RESET)
     print("###################################")
     
     datos = archivo_usuarios_r()
-    #False representa que el ID no fue va a ser usado para una alteracion
-    ingreso = solicitud_datos(False) 
+    # Le pasamos 'datos' para que revise la cedula de una vez antes de pedir lo demas
+    ingreso = solicitud_datos(False, datos) 
     
-    #Verificacion de usuario ya registrado    
-    for x in range(len(datos['usuarios'])):
-
-        if(datos['usuarios'][x][1]==ingreso[1]):
-
-            print("\n\n#########################################################",
-                  "\nLa Identificacion del usuario ya esta en la base de datos",
-                  "\nPuede usar la opcion de alterar o borra")
-            return
+    if ingreso is None:
+        return
                
     datos['usuarios'].append(ingreso)
     archivo_usuarios_w(datos)
     print("\n\nUsuario registrado con exito!")
     return
-    
 ##############################################################################
 ##############################################################################
 
@@ -739,22 +727,57 @@ def retirar_carro(usuario):
                       "\n""\n""\n",
                       Back.GREEN,"Procedimiento completado!!!",Back.RESET)
                 return
-                
-        
-##############################################################################
-##############################################################################
 
+
+##############################################################################
+##############################################################################
+def mostrar_error(mensaje):
+    print(f"\n{Back.RED}{Fore.WHITE}{Style.BRIGHT} ERROR {Style.RESET_ALL} {Fore.RED}{mensaje}{Style.RESET_ALL}")
+    print(f"{Fore.YELLOW}-> Por favor, vuelva a escribir.{Style.RESET_ALL}\n")
+
+##############################################################################
+##############################################################################
 #Solicitud de datos usuario: devuelve la lista   
-def solicitud_datos(alteracion):
-    nombre = input("Nombre completo: ").strip()
-    
-    #Necesario para funcion de alterar usuario buscado por identificacion
+#Solicitud de datos usuario: devuelve la lista   
+def solicitud_datos(alteracion, datos=None):
+    # 1. Pedimos y validamos la identificacion PRIMERO (si es registro nuevo)
     if(alteracion==False):
-        identificacion = int(input("Identificacion: "))
+        while True:
+            identificacion = input("Identificacion c.c. (10 numeros): ").strip()
+            if not re.fullmatch(r"\d{10}", identificacion):
+                mostrar_error("La identificacion debe ser c.c. (10 numeros) sin letras ni simbolos.")
+                continue
+
+            identificacion = int(identificacion)
+
+            # Verifica de una si ya existe para no hacerle llenar todos los datos
+            if datos is not None:
+                for x in range(len(datos['usuarios'])):
+                    if datos['usuarios'][x][1] == identificacion:
+                        print(f"\n{Back.YELLOW}{Fore.BLACK}{Style.BRIGHT} AVISO {Style.RESET_ALL} {Fore.YELLOW}La identificacion ya esta en la base de datos.{Style.RESET_ALL}")
+                        print(f"{Fore.YELLOW}-> Puede usar la opcion de Alterar / Borrar usuario.{Style.RESET_ALL}\n")
+                        return None
+            break
     elif(alteracion==True):
         identificacion = 0
-    
-    tipo_u = int(input("Tipo de usuario \n1. Estudiante \n2. Profesor \n3. Personal Administrativo \nOpcion: "))
+
+    # 2. Validamos el nombre inmediatamente (Mayuscula solo al inicio de cada palabra)
+    while True:
+        nombre = input("Nombre completo: ").strip()
+        if re.fullmatch(r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?: [A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)*", nombre):
+            break
+        mostrar_error("Escriba solo letras con mayuscula unicamente al inicio de cada palabra (ej. Santiago Ortega).")
+
+    # 3. Validamos tipo de usuario
+    while True:
+        try:
+            tipo_u = int(input("Tipo de usuario \n1. Estudiante \n2. Profesor \n3. Personal Administrativo \nOpcion: "))
+            if tipo_u in (1, 2, 3):
+                break
+            mostrar_error("Elija una opcion valida (1, 2 o 3).")
+        except ValueError:
+            mostrar_error("Debe ingresar un numero valido (1, 2 o 3).")
+
     if (tipo_u == 1):
         tipo_u = "Estudiante"
     elif (tipo_u == 2):
@@ -762,9 +785,18 @@ def solicitud_datos(alteracion):
     elif (tipo_u == 3):
         tipo_u = "Personal Administrativo"
         
-    placa = input("Placa: ").strip()
+    placa = input("Placa: ").strip().upper()
     
-    tipo_v = int(input("Tipo de vehículo \n1. Automóvil \n2. Automóvil Eléctrico \n3. Motocicleta \n4. Discapacitado \nOpcion: "))
+    # 4. Validamos tipo de vehiculo
+    while True:
+        try:
+            tipo_v = int(input("Tipo de vehículo \n1. Automóvil \n2. Automóvil Eléctrico \n3. Motocicleta \n4. Discapacitado \nOpcion: "))
+            if tipo_v in (1, 2, 3, 4):
+                break
+            mostrar_error("Elija una opcion valida (1 a 4).")
+        except ValueError:
+            mostrar_error("Debe ingresar un numero valido (1 a 4).")
+
     if (tipo_v == 1):
         tipo_v = "Automóvil"
     elif (tipo_v == 2):
@@ -774,8 +806,17 @@ def solicitud_datos(alteracion):
     elif (tipo_v == 4):
         tipo_v = "Discapacitado"
 
+    # 5. Validamos plan
     if(alteracion==False):    
-        plan = int(input("Plan: \n1. Mensualidad\n2. Diario \nOpcion : "))
+        while True:
+            try:
+                plan = int(input("Plan: \n1. Mensualidad\n2. Diario \nOpcion: "))
+                if plan in (1, 2):
+                    break
+                mostrar_error("Elija una opcion valida (1 o 2).")
+            except ValueError:
+                mostrar_error("Debe ingresar un numero valido (1 o 2).")
+
         if (plan==1):
             plan = "Mensualidad"
         elif (plan==2):
@@ -785,7 +826,6 @@ def solicitud_datos(alteracion):
     
     ingreso = [nombre, identificacion, tipo_u, placa, tipo_v, plan]
     return ingreso
-        
 ##############################################################################
 ####################   PROCESANDO ARCHIVOS   #################################
 ##############################################################################
